@@ -228,7 +228,7 @@ the backend terminal before starting PRISM:
 
 ```powershell
 $env:OPENROUTER_API_KEY = "your-key"
-$env:OPENROUTER_MODEL = "liquid/lfm-2.5-2.6b:free"
+$env:OPENROUTER_MODEL = "liquid/lfm-3-1.7b:free"
 $env:OPENROUTER_FALLBACK_MODELS = "google/gemma-4-26b-a4b-it:free,nvidia/nemotron-3.5-lightning:free"
 .\start-prism.ps1
 ```

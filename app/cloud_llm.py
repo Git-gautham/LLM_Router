@@ -6,11 +6,10 @@ import requests
 
 OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
 # General-purpose text-generation model from OpenRouter's current free list.
-DEFAULT_MODEL = "liquid/lfm-2.5-2.6b:free"
+DEFAULT_MODEL = "liquid/lfm-3-1.7b:free"
 FALLBACK_MODELS = (
     "google/gemma-4-26b-a4b-it:free",
     "nvidia/nemotron-3.5-lightning:free",
-    "cohere/north-mini-code:free",
 )
 
 
@@ -67,9 +66,9 @@ def ask_cloud_llm(prompt: str) -> tuple[str, str]:
         errors.append(f"{model}: HTTP {response.status_code}: {detail}")
         if response.status_code == 429 and index < len(models) - 1:
             time.sleep(1)
+        if response.status_code in (404, 429):
             continue
-        if response.status_code != 429:
-            break
+        break
 
     raise RuntimeError(
         "All configured cloud models failed. " + " | ".join(errors)

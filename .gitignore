@@ -3,3 +3,8 @@ __pycache__/
 *.pyc
 .env
 models
+# Local outputs of the v2 retrain (data, backups, logs)
+datasets/processed/merged/
+datasets/processed/backup/
+backup/
+*.log

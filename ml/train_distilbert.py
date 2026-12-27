@@ -25,9 +25,18 @@ from transformers import (
 ROOT_DIR = Path(__file__).resolve().parents[1]
 PROCESSED_DIR = ROOT_DIR / "datasets" / "processed"
 
-TRAIN_PATH = PROCESSED_DIR / "sensitivity_dataset_train.csv"
-VAL_PATH = PROCESSED_DIR / "sensitivity_dataset_val.csv"
-TEST_PATH = PROCESSED_DIR / "sensitivity_dataset_test.csv"
+# Use the merged splits (with the qwen-labelled rows) when
+# datasets/merge_dataset.py has been run; otherwise the original ones.
+MERGED_DIR = PROCESSED_DIR / "merged"
+DATA_DIR = (
+    MERGED_DIR
+    if (MERGED_DIR / "sensitivity_dataset_train.csv").exists()
+    else PROCESSED_DIR
+)
+
+TRAIN_PATH = DATA_DIR / "sensitivity_dataset_train.csv"
+VAL_PATH = DATA_DIR / "sensitivity_dataset_val.csv"
+TEST_PATH = DATA_DIR / "sensitivity_dataset_test.csv"
 
 MODEL_NAME = "distilbert-base-uncased"
 
@@ -297,6 +306,7 @@ def main():
 
     print(f"\nModel: {MODEL_NAME}")
     print(f"Output: {OUTPUT_DIR}")
+    print(f"Data:   {DATA_DIR}")
 
     # 1. Load the pre-created, separate splits.
     print("\nLoading datasets...")

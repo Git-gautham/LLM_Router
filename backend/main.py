@@ -51,12 +51,16 @@ def get_router():
     global router
 
     if router is None:
-        model_path = (
-            PROJECT_ROOT
-            / "models"
-            / "distilbert_router"
-            / "checkpoint-24"
+        # Prefer the retrained model; fall back to the old checkpoint.
+        candidates = [
+            PROJECT_ROOT / "models" / "distilbert_router_v2",
+            PROJECT_ROOT / "models" / "distilbert_router" / "checkpoint-24",
+        ]
+        model_path = next(
+            (path for path in candidates if (path / "config.json").is_file()),
+            candidates[-1],
         )
+        print(f"Loading sensitivity model from: {model_path}")
 
         if not model_path.is_dir():
             raise RuntimeError(

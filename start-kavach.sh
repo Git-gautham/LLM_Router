@@ -29,7 +29,12 @@ fi
 mkdir -p logs
 nohup venv/bin/python -m uvicorn backend.main:app --host 127.0.0.1 --port 8000 >logs/backend.log 2>&1 &
 echo $! > logs/backend.pid
-(cd frontend && nohup npm run dev -- --host 127.0.0.1 >../logs/frontend.log 2>&1 & echo $! > ../logs/frontend.pid)
+# Run Vite directly (not through npm) so the saved PID is the server itself
+# and stop-kavach.sh can stop it.
+cd frontend
+nohup node node_modules/vite/bin/vite.js --host 127.0.0.1 >"$ROOT/logs/frontend.log" 2>&1 &
+echo $! > "$ROOT/logs/frontend.pid"
+cd "$ROOT"
 
 wait_http() {
   for _ in $(seq 1 60); do curl -fsS --max-time 3 "$1" >/dev/null 2>&1 && return 0; sleep 1; done

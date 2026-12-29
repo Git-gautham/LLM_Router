@@ -79,6 +79,8 @@ def main() -> int:
         print(f"Not enough free disk space: need ~{2 * SIZE_BYTES / 1e6:.0f} MB, have {free / 1e6:.0f} MB.")
         return 1
 
+    # models/ is not in git, so it does not exist in a fresh clone.
+    TARGET.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=ROOT / "models") as tmp:
         tmp = Path(tmp)
         zip_path = args.zip

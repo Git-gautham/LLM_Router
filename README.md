@@ -1,6 +1,6 @@
 # KAVACH: Privacy-Aware LLM Router
 
-KAVACH is an intelligent routing layer for LLM requests. It decides whether a prompt should be processed locally, sent to a cloud model simulation, or blocked based on risk. The project combines a React/Vite interface, FastAPI backend, trained sensitivity classifier, deterministic security detectors, risk engine, and policy engine to minimize sensitive-data leakage.
+KAVACH is an intelligent routing layer for LLM requests. It decides whether a prompt should be processed locally, sent to a cloud model (after the user confirms), or blocked based on risk. The project combines a React/Vite interface, FastAPI backend, trained sensitivity classifier, deterministic security detectors, risk engine, and policy engine to minimize sensitive-data leakage.
 
 ## Why this project exists
 
@@ -25,7 +25,7 @@ It evaluates:
   - `BLOCK` for secrets or high-risk content
   - `LOCAL` for confidential/internal or PII-heavy content
   - `CLOUD` for clearly public requests
-- Interactive command-line interface for text and document analysis
+- Interactive command-line interface (`python router.py`) for text and document analysis
 - React/Vite chat interface with named chat history
 - Image, webcam, and document attachments
 - PDF/image OCR and TXT, DOCX, and XLSX extraction
@@ -41,41 +41,28 @@ It evaluates:
 ```text
 LLM_Router/
 ├── app/
-│   └── local_llm.py            # Local Ollama integration
-├── datasets/
-│   └── sensitivity_dataset.csv
-├── detectors/
-│   ├── code_detector.py
-│   ├── pii_detector.py
-│   └── secret_detector.py
-├── ml/
-│   ├── predict.py              # DistilBERT inference
-│   └── train_distilbert.py    # Model training pipeline
-├── models/
-│   └── distilbert_router/     # Trained checkpoints
-├── policy/
-│   └── policy_engine.py       # Routing policy
-├── preprocessing/
-│   ├── document_processor.py
-│   ├── feature_generator.py
-│   ├── metadata_extractor.py
-│   └── pipeline.py
-├── risk/
-│   └── risk_engine.py         # Risk scoring logic
+│   ├── cloud_llm.py           # OpenRouter adapter (only after user confirmation)
+│   └── local_llm.py           # Local Ollama integration (qwen2.5:3b)
 ├── backend/
 │   └── main.py                # FastAPI API
-├── frontend/
-│   ├── src/                   # React UI
-│   ├── package.json           # Frontend dependencies and scripts
-│   └── package-lock.json
-├── classifier.py              # Baseline text classifier
-├── main.py                    # Interactive router entrypoint
-├── router.py                  # Request routing orchestration
-├── start-kavach.ps1           # Start backend and frontend on Windows
-├── stop-kavach.ps1            # Stop KAVACH processes on Windows
-├── requirements.txt
-├── .gitignore
-└── README.md
+├── datasets/                  # Dataset building, qwen labelling, merging
+├── detectors/                 # PII, secret and code detectors
+├── frontend/                  # React/Vite UI
+├── ml/
+│   ├── predict.py             # DistilBERT inference
+│   ├── train_distilbert.py    # Training pipeline
+│   └── RESULTS_v2.md          # Metrics of the current model
+├── models/                    # Trained classifier (downloaded, not in git)
+├── policy/policy_engine.py    # Routing policy
+├── preprocessing/             # Document/OCR extraction and features
+├── risk/risk_engine.py        # Risk scoring
+├── scripts/download_model.py  # Fetches the trained classifier
+├── router.py                  # Routing orchestration + command-line app
+├── setup.ps1 / setup.sh       # One-step setup (Windows / macOS, Linux)
+├── start-kavach.ps1 / .sh     # Start backend + frontend
+├── stop-kavach.ps1 / .sh      # Stop them
+├── .env.example               # Optional settings (cloud key)
+└── requirements.txt
 ```
 
 ## How it works
@@ -94,117 +81,120 @@ The router follows this flow for both text and file requests:
    - `CLOUD`: route to a cloud LLM when safe
 8. Returns the final result and response handling
 
-## Setup
+## Quick start
 
-### Prerequisites
-
-- Python 3.10+
-- pip
-- Ollama installed and running locally
-
-### 1) Create and activate a virtual environment
-
-Windows:
+### Windows (PowerShell)
 
 ```powershell
-python -m venv venv
-.\venv\Scripts\activate
-```
-
-macOS/Linux:
-
-```bash
-python3 -m venv venv
-source venv/bin/activate
-```
-
-### 2) Install dependencies
-
-```bash
-pip install -r requirements.txt
-```
-
-### 3) Pull the local model used by the app
-
-```bash
-ollama pull qwen2.5:3b
-```
-
-The local LLM gateway uses the `qwen2.5:3b` model by default via Ollama.
-
-## Running the command-line app
-
-From the project root:
-
-```bash
-python main.py
-```
-
-You will be prompted to enter:
-
-- a question
-- an optional document path
-
-Example:
-
-```text
-Question: Summarize our employee handbook
-Document path: C:\path\to\employee_handbook.pdf
-```
-
-The router will classify the content, calculate the risk, apply policy logic, and return a routing decision.
-
-## Running the KAVACH web app
-
-The web app consists of:
-
-- FastAPI backend at `http://127.0.0.1:8000`
-- React/Vite frontend at `http://127.0.0.1:5173`
-
-### Windows quick start
-
-From the project root, run:
-
-```powershell
+git clone https://github.com/Git-gautham/LLM_Router.git
+cd LLM_Router
 Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
+.\setup.ps1
 .\start-kavach.ps1
 ```
 
-The script opens separate backend and frontend terminals, waits for both services to respond, and opens the browser automatically.
+### macOS / Linux
 
-To stop the services and their launcher terminals:
-
-```powershell
-.\stop-kavach.ps1
+```bash
+git clone https://github.com/Git-gautham/LLM_Router.git
+cd LLM_Router
+chmod +x setup.sh start-kavach.sh stop-kavach.sh
+./setup.sh
+./start-kavach.sh
 ```
+
+The browser opens at `http://127.0.0.1:5173`. Stop everything with
+`.\stop-kavach.ps1` (Windows) or `./stop-kavach.sh` (macOS/Linux).
+
+## What setup does
+
+`setup.ps1` / `setup.sh` can be run again at any time; each step skips what is
+already done.
+
+1. Checks free disk space.
+2. Checks for Python 3.10+ (3.11 recommended), Node.js 20.19+, Ollama and
+   Tesseract OCR. If one is missing it asks before installing it (winget on
+   Windows, Homebrew on macOS, the official Ollama installer on Linux), or
+   prints the download link.
+3. Creates `venv` and installs `requirements.txt` (on Linux, CPU-only PyTorch
+   to avoid the multi-GB CUDA download).
+4. Installs the frontend packages (`npm ci`).
+5. Starts Ollama if needed and pulls `qwen2.5:3b`.
+6. Downloads the trained classifier from the GitHub Release `model-v2`
+   (`scripts/download_model.py`, SHA-256 checked) into
+   `models/distilbert_router_v2`. An existing model is never overwritten.
+7. Creates `.env` from `.env.example` if there is none.
+8. Prints a final check of what is OK and what is missing.
+
+Options: `-Yes` / `--yes` installs missing tools without asking;
+`-NoInstall` / `--no-install` never installs system tools; `-SkipOllamaPull`
+(Windows) skips the Ollama model download.
+
+## Requirements
+
+| | |
+|---|---|
+| OS | Windows 10/11, macOS, or Linux |
+| Python | 3.10+ (3.11 recommended) |
+| Node.js | 20.19+ |
+| Ollama | any recent version, with `qwen2.5:3b` |
+| Tesseract OCR | optional; needed for images and scanned PDFs |
+| Disk | about 6 GB free for a first setup (Python packages ~2.5 GB, Ollama model ~2 GB, classifier ~0.3 GB, frontend ~0.4 GB) |
+| RAM | 8 GB minimum; 16 GB recommended (qwen2.5:3b and the classifier both run on CPU) |
+| GPU | not needed |
+
+Cloud answers are optional. They need an OpenRouter API key in `.env`
+(see [Optional cloud routing](#optional-cloud-routing)).
+
+## Running KAVACH
+
+The web app consists of:
+
+- FastAPI backend at `http://127.0.0.1:8000` (API docs at `/docs`)
+- React/Vite frontend at `http://127.0.0.1:5173`
+
+`start-kavach.ps1` opens a backend and a frontend terminal, waits for both and
+opens the browser. `start-kavach.sh` runs both in the background with logs in
+`logs/`. Both load settings from `.env`.
 
 ### Manual start
 
-Install frontend dependencies:
-
 ```powershell
-cd frontend
-npm install
-```
-
-Start the backend from the project root:
-
-```powershell
+# backend, from the project root (venv active)
 python -m uvicorn backend.main:app --reload --host 127.0.0.1 --port 8000
-```
 
-In a second terminal, start the frontend:
-
-```powershell
+# frontend, in a second terminal
 cd frontend
 npm run dev -- --host 127.0.0.1
 ```
 
-Open `http://127.0.0.1:5173`. Backend API documentation is available at `http://127.0.0.1:8000/docs`.
+### Command-line app
+
+```bash
+python router.py
+```
+
+It asks for a question and an optional document path, then prints the
+sensitivity, risk score, routing decision and response.
 
 Assistant responses are rendered as Markdown in the web interface, so
 structured answers such as tables, numbered steps, emphasis, links, and code
 examples display as formatted content instead of raw Markdown syntax.
+
+## Troubleshooting
+
+| Problem | Fix |
+|---|---|
+| `running scripts is disabled on this system` | Run `Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass` in that PowerShell window first. |
+| A tool was installed but setup still says it is missing | Close and reopen the terminal (so PATH is refreshed), then run setup again. |
+| `Ollama is not responding on port 11434` | Start the Ollama app (or `ollama serve`) and rerun setup. |
+| Classifier download fails | Download `distilbert_router_v2.zip` from the repository's Releases page (tag `model-v2`) and run `python scripts/download_model.py --zip <path to zip>`. |
+| `models/distilbert_router_v2 exists but has no complete model` | It holds only training checkpoints. Move the folder aside and run the download script again. |
+| Backend or frontend did not start | Read the backend/frontend terminal (Windows) or `logs/backend.log` / `logs/frontend.log`. Port 8000 or 5173 may already be in use: run the stop script. |
+| Images or scanned PDFs return no text | Install Tesseract OCR (setup offers it). |
+| "Cloud routing is not configured" | Put your key in `.env` as `OPENROUTER_API_KEY=...` and restart KAVACH. |
+| `npm ci` fails | Setup falls back to `npm install`. Delete `frontend/node_modules` to force a clean reinstall. |
+| Answers are slow | Normal on CPU: local answers from `qwen2.5:3b` can take 10–60 s. |
 
 ### Supported attachments
 
@@ -224,17 +214,16 @@ cloud** button. Only after the user selects it does the backend make a cloud
 request.
 
 The initial adapter uses OpenRouter's OpenAI-compatible API. Configure it in
-the backend terminal before starting KAVACH:
+`.env` (created by setup from `.env.example`) before starting KAVACH:
 
-```powershell
-$env:OPENROUTER_API_KEY = "your-key"
-.\start-kavach.ps1
+```text
+OPENROUTER_API_KEY=your-key
 ```
 
 The adapter defaults to `liquid/lfm-3-1.7b:free` and tries
 `google/gemma-4-26b-a4b-it:free` and `nvidia/nemotron-3.5-lightning:free` as
-fallbacks. Set `OPENROUTER_MODEL` or `OPENROUTER_FALLBACK_MODELS` in the
-backend terminal to override those defaults. Do not commit the API key.
+fallbacks. Set `OPENROUTER_MODEL` or `OPENROUTER_FALLBACK_MODELS` in
+`.env` to override those defaults. Do not commit the API key.
 Free model availability and rate limits can change, so verify them before
 relying on a free tier.
 
@@ -245,18 +234,23 @@ into KAVACH.
 
 ## Training the model
 
-The repository includes a DistilBERT training flow in `ml/train_distilbert.py`.
+The released classifier (`model-v2`) was trained as follows; metrics are in
+[ml/RESULTS_v2.md](ml/RESULTS_v2.md) (test accuracy 0.861, macro-F1 0.864).
+Retraining needs the generated datasets in `datasets/processed/`, which are not
+in git (they contain personal data). Rebuild them first:
 
 ```bash
-python ml/train_distilbert.py
+python datasets/build_sensitivity_dataset.py      # base splits + review queue
+python datasets/label_with_qwen.py --limit 0      # label the queue with Ollama (hours; resumable)
+python datasets/merge_dataset.py                  # merge qwen labels into the splits
+python ml/train_distilbert.py                     # ~3 h on CPU, ~2 GB free disk needed
 ```
 
-This script:
-
-- loads `datasets/sensitivity_dataset.csv`
-- splits data into train/test sets
-- fine-tunes a DistilBERT classifier on the sensitivity labels
-- saves checkpoints to `models/distilbert_router/`
+`train_distilbert.py` writes the model and test reports to
+`models/distilbert_router_v2/`. `ml/predict.py` and the backend load that
+folder when it contains a `config.json`, otherwise the older
+`models/distilbert_router/checkpoint-24`. To switch back to an older model,
+rename `models/distilbert_router_v2` and restart the backend.
 
 ## Current status
 
@@ -264,10 +258,8 @@ This project is a working prototype for privacy-aware LLM routing. It includes:
 
 - local document/text analysis
 - risk-aware classification and routing policy
-- local model inference
-- local LLM integration
-
-The cloud route is currently simulated in the code and is intended as a placeholder for future provider integrations.
+- local model inference and local LLM answers through Ollama
+- optional cloud answers through OpenRouter, sent only after the user confirms
 
 ## Example policy behavior
 

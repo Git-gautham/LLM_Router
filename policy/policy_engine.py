@@ -9,6 +9,7 @@ class PolicyEngine:
     Routing policy:
         Secret detected       -> BLOCK
         PII detected          -> LOCAL
+        Secret (model only)   -> LOCAL
         Confidential          -> LOCAL
         Internal              -> LOCAL
         Public                -> CLOUD
@@ -60,7 +61,24 @@ class PolicyEngine:
             }
 
         # --------------------------------------------------
-        # 3. CONFIDENTIAL
+        # 3. SECRET (classifier only)
+        # --------------------------------------------------
+        # The model thinks the text holds credentials, but the
+        # secret detector found none, so it is not blocked;
+        # it stays local like other sensitive content.
+        if sensitivity_label == "Secret":
+            return {
+                "decision": "LOCAL",
+                "reason": (
+                    "Classified as Secret (possible credentials); "
+                    "keeping request local."
+                ),
+                "sensitivity": sensitivity_label,
+                "confidence": confidence,
+            }
+
+        # --------------------------------------------------
+        # 4. CONFIDENTIAL
         # --------------------------------------------------
         if sensitivity_label == "Confidential":
             return {
@@ -74,7 +92,7 @@ class PolicyEngine:
             }
 
         # --------------------------------------------------
-        # 4. INTERNAL
+        # 5. INTERNAL
         # --------------------------------------------------
         if sensitivity_label == "Internal":
             return {
@@ -88,7 +106,7 @@ class PolicyEngine:
             }
 
         # --------------------------------------------------
-        # 5. PUBLIC
+        # 6. PUBLIC
         # --------------------------------------------------
         # Public information can use the cloud when no
         # deterministic sensitive signal was detected.
@@ -104,7 +122,7 @@ class PolicyEngine:
             }
 
         # --------------------------------------------------
-        # 6. UNKNOWN / UNRECOGNIZED
+        # 7. UNKNOWN / UNRECOGNIZED
         # --------------------------------------------------
         # Fail-safe behavior.
         return {
@@ -161,6 +179,14 @@ if __name__ == "__main__":
             "confidence": 0.30,
             "pii": False,
             "secret": True,
+            "code": False,
+        },
+        {
+            "name": "Secret by model only",
+            "label": "Secret",
+            "confidence": 0.99,
+            "pii": False,
+            "secret": False,
             "code": False,
         },
         {

@@ -6,11 +6,39 @@ $frontendRoot = Join-Path $projectRoot "frontend"
 $frontendPackage = Join-Path $frontendRoot "package.json"
 
 if (-not (Test-Path $python)) {
-    throw "The virtual environment was not found at $python. Create it before running this script."
+    throw "The virtual environment was not found at $python. Run .\setup.ps1 first."
 }
 
 if (-not (Test-Path $frontendPackage)) {
     throw "The frontend package was not found at $frontendPackage."
+}
+
+if (-not (Test-Path (Join-Path $frontendRoot "node_modules"))) {
+    throw "Frontend dependencies are missing. Run .\setup.ps1 first."
+}
+
+$modelCandidates = @(
+    (Join-Path $projectRoot "models\distilbert_router_v2\config.json"),
+    (Join-Path $projectRoot "models\distilbert_router\checkpoint-24\config.json")
+)
+if (-not ($modelCandidates | Where-Object { Test-Path $_ })) {
+    throw "The trained classifier is missing. Run: .\venv\Scripts\python.exe scripts\download_model.py"
+}
+
+# Load settings from .env (if present) into this process; the backend
+# terminal inherits them. Variables already set in the shell win, and
+# empty values are skipped.
+$envFile = Join-Path $projectRoot ".env"
+if (Test-Path $envFile) {
+    foreach ($line in Get-Content $envFile) {
+        if ($line -match '^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)$') {
+            $name = $Matches[1]
+            $value = $Matches[2].Trim().Trim('"').Trim("'")
+            if ($value -and -not [Environment]::GetEnvironmentVariable($name, "Process")) {
+                [Environment]::SetEnvironmentVariable($name, $value, "Process")
+            }
+        }
+    }
 }
 
 $backendCommand = @"
